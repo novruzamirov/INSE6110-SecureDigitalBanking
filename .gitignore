@@ -13,3 +13,7 @@ venv/
 .DS_Store
 .vscode/
 .idea/
+
+# Backend runtime data (database, CA/bank keys, storage salt)
+backend/data/
+.pytest_cache/
