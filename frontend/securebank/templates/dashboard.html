@@ -1,0 +1,17 @@
+{% extends "device.html" %}
+{% block content %}
+<section class="balance">
+  <div>
+    <p>Available balance</p>
+    <strong>{{ summary.balance_cents | money }}</strong>
+    <span>CAD</span>
+  </div>
+  <dl>
+    <dt>Account holder</dt><dd>{{ summary.full_name }}</dd>
+    <dt>Account number</dt><dd class="mono">{{ summary.account_number }}</dd>
+  </dl>
+</section>
+<p class="actions"><a class="button" href="{{ url_for('device.transfer') }}">Send money</a> <a class="button quiet" href="{{ url_for('device.recipients') }}">Manage recipients</a></p>
+<h2>Recent transactions</h2>
+{{ m.transaction_rows(transactions, names) }}
+{% endblock %}

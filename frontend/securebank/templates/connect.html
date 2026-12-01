@@ -1,0 +1,36 @@
+{% extends "device.html" %}
+{% block content %}
+<h1>Secure channel</h1>
+{% if bank.connected %}
+<p class="lead">The bank proved its identity and both sides share a session key that was never sent.</p>
+{{ m.fields(bank.handshake_info.items()) }}
+<p class="actions">
+  {% if bank.logged_in %}<a class="button" href="{{ url_for('device.dashboard') }}">Go to the overview</a>
+  {% else %}<a class="button" href="{{ url_for('device.login') }}">Log in</a> <a class="button quiet" href="{{ url_for('device.register') }}">Register</a>{% endif %}
+</p>
+{% else %}
+<p class="lead">Before anything else, this device checks that it is really talking to the bank, then agrees on a fresh encryption key.</p>
+<form method="post" action="{{ url_for('device.connect') }}">{{ m.csrf_field() }}<button class="button">Verify the bank and connect</button></form>
+{% endif %}
+
+<h2>Trust chain</h2>
+<div class="chain">
+  <section class="ca">
+    <h3>Certificate authority</h3>
+    {% if ca or pinned %}{{ m.fields((ca or pinned).items()) }}<p class="note">Pinned on this device. A different CA certificate will be refused.</p>
+    {% else %}<p class="note">Not known yet. It is pinned at the first connection; compare its fingerprint with the bank's.</p>{% endif %}
+  </section>
+  <section class="bankside">
+    <h3>Bank certificate</h3>
+    {% if bank_cert %}{{ m.fields(bank_cert.items()) }}<p class="note">Signed by the authority on the left.</p>
+    {% else %}<p class="note">Received and verified when connecting.</p>{% endif %}
+  </section>
+</div>
+{% if pinned and not bank.connected %}
+<details class="danger">
+  <summary>The bank was reinstalled with a new CA</summary>
+  <p>Only remove the trust anchor if the simulated bank was deliberately reset. Otherwise a different CA means an attack.</p>
+  <form method="post" action="{{ url_for('device.reset_trust') }}">{{ m.csrf_field() }}<button class="button quiet">Remove the trust anchor</button></form>
+</details>
+{% endif %}
+{% endblock %}

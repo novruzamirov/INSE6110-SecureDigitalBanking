@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Data at rest · SecureBank{% endblock %}
+{% block content %}
+<h1>Data at rest</h1>
+<p class="lead">This page reads the bank's files directly, like a thief who copied the disk. It has no keys and no password.</p>
+
+<h2>What the customer sees</h2>
+{% if owners %}
+<div class="chain">
+{% for d, s in owners %}<section class="{{ 'customerside' if d.id == 'a' else 'receiverside' }}"><h3>{{ d.short }}, logged in</h3>{{ m.fields([('Full name', s.full_name), ('Account number', s.account_number), ('Balance', s.balance_cents | money)]) }}</section>{% endfor %}
+</div>
+{% else %}<p class="empty">Log in on a customer device to compare its data with the stored data.</p>{% endif %}
+
+<h2>What the thief sees</h2>
+{% if not tables %}<p class="empty">No database found in {{ path }}. Start the backend and register a customer.</p>{% endif %}
+{% if found %}
+<h3>Searching the raw database file for known values</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Value</th><th>Searched text</th><th>Result</th></tr></thead>
+  <tbody>{% for f in found %}<tr><td>{{ f.label }}</td><td class="mono">{{ f.value }}</td><td>{% if f.count %}<span class="chip warn">found, stored readable</span>{% else %}<span class="chip good">not found, encrypted</span>{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% for table, t in tables.items() %}
+<h3>Table <code>{{ table }}</code> <small>{{ t.total }} rows in total, newest shown, attack-lab customers hidden</small></h3>
+<div class="scroll"><table class="raw">
+  <thead><tr>{% for c, p in t.columns %}<th>{{ c }} <span class="tag {{ p }}">{{ p }}</span></th>{% endfor %}</tr></thead>
+  <tbody>{% for row in t.rows %}<tr>{% for value in row %}<td title="{{ value }}" class="{{ t.columns[loop.index0][1] }}">{{ value }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ t.columns | length }}" class="empty">No rows.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endfor %}
+
+<h2>Key files</h2>
+<p>Only the first line of each file is shown.</p>
+<div class="chain">
+  <section class="bankside"><h3>Bank</h3>{{ m.fields(bank_keys) }}</section>
+  {% for d, files in device_keys %}<section class="{{ 'customerside' if d.id == 'a' else 'receiverside' }}"><h3>{{ d.name }}</h3>{% if files %}{{ m.fields(files) }}{% else %}<p class="note">No private key stored.</p>{% endif %}</section>{% endfor %}
+</div>
+{% endblock %}

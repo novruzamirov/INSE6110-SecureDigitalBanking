@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ device.short }} · SecureBank{% endblock %}
+{% block layout %}split{% endblock %}
+{% block subnav %}
+<div class="subnav">
+  <div class="inner">
+    <nav aria-label="Account">
+      {% if bank.logged_in %}
+      {% for endpoint, label in [('dashboard', 'Overview'), ('transfer', 'Send money'), ('recipients', 'Recipients'), ('transactions', 'Transactions'), ('notifications', 'Notifications'), ('identity', 'Keys and certificate')] %}
+      <a class="{{ 'on' if request.endpoint == 'device.' ~ endpoint }}" href="{{ url_for('device.' ~ endpoint) }}">{{ label }}</a>
+      {% endfor %}
+      {% else %}
+      <a class="{{ 'on' if request.endpoint == 'device.connect' }}" href="{{ url_for('device.connect') }}">Secure channel</a>
+      <a class="{{ 'on' if request.endpoint == 'device.register' }}" href="{{ url_for('device.register') }}">Register</a>
+      <a class="{{ 'on' if request.endpoint == 'device.login' }}" href="{{ url_for('device.login') }}">Log in</a>
+      {% endif %}
+      <a class="{{ 'on' if request.endpoint == 'device.protocol' }}" href="{{ url_for('device.protocol') }}">Protocol log</a>
+    </nav>
+    <div class="state">
+      {% if bank.connected %}<span class="chip good">Encrypted channel</span>{% else %}<span class="chip warn">Not connected</span>{% endif %}
+      {% if bank.logged_in %}
+      <span class="who">{{ bank.username }}</span>
+      <form method="post" action="{{ url_for('device.logout') }}">{{ m.csrf_field() }}<button class="link">Log out</button></form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block aside %}
+<aside class="behind">
+  <h2>Behind the scenes</h2>
+  {% if recent %}
+  <p class="hint">Calls to the bank made for this page, in order. Open one to see every step and the real network data.</p>
+  {% set main_call = (recent | selectattr('error') | first) or recent[0] %}
+  {% for call in recent %}{{ m.call_card(call, call.id == main_call.id) }}{% endfor %}
+  {% else %}
+  <p class="hint">No call to the bank was needed for this page. The full history is in the protocol log.</p>
+  {% endif %}
+</aside>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="intro">
+  <div>
+    <h1>Secure digital banking and money transfer</h1>
+    <p class="lead">Two customer devices, one bank and one certificate authority. Every step of a transfer runs on the real backend, and every page shows the cryptography behind it.</p>
+  </div>
+  <p class="bank-state">Bank server <code>{{ bank_url }}</code>
+    {% if bank_online %}<span class="chip good">online</span>{% else %}<span class="chip bad">offline</span>{% endif %}</p>
+</section>
+
+<section class="devices">
+  {% for d in devices.values() %}
+  {% set s = states[d.id] %}
+  <a class="device dev-{{ d.id }}" href="{{ url_for('device.start', device_id=d.id) }}">
+    <strong>{{ d.name }}</strong>
+    <span>{% if s.logged_in %}Logged in as {{ s.username }}{% elif s.connected %}Secure channel open, not logged in{% else %}Not connected{% endif %}</span>
+    <em>Open</em>
+  </a>
+  {% endfor %}
+</section>
+
+<h2>The five steps of the proposal</h2>
+<ol class="flow">
+  <li><strong>Registration</strong><span>The CA certifies the bank's key. Each customer creates a key pair on their own device and receives a certificate.</span><em>Register</em></li>
+  <li><strong>Secure channel</strong><span>The device verifies the bank's certificate and signature, then both sides derive the same AES key.</span><em>Secure channel</em></li>
+  <li><strong>Payment request</strong><span>The payment gets an ID, a random value and a timestamp, is signed by the customer and sent encrypted.</span><em>Send money</em></li>
+  <li><strong>Bank checks</strong><span>Certificate, signature, owner, freshness, replay, recipient and funds. Then both balances are updated.</span><em>Attack lab</em></li>
+  <li><strong>Confirmation</strong><span>The sender gets a signed receipt, the receiver a signed notification. Both are verified on the device.</span><em>Notifications</em></li>
+</ol>
+
+<h2>Demonstrations</h2>
+<div class="cards">
+  <a href="{{ url_for('lab.attack_list') }}"><strong>Attack lab</strong><span>Real attacks on the running bank: eavesdropping, altered details, invalid keys, replay, brute force.</span></a>
+  <a href="{{ url_for('lab.function_list') }}"><strong>Backend functions</strong><span>Every cryptographic function of the backend, executed with visible input, output and source code.</span></a>
+  <a href="{{ url_for('lab.data_at_rest') }}"><strong>Data at rest</strong><span>The bank's database as a thief would see it, next to what the customer sees.</span></a>
+  <a href="{{ url_for('lab.coverage') }}"><strong>Coverage</strong><span>Every endpoint and function of the backend, and the page that uses it.</span></a>
+</div>
+{% endblock %}

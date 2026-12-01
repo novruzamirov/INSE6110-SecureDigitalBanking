@@ -1,0 +1,6 @@
+{% extends "device.html" %}
+{% block content %}
+<h1>Request refused</h1>
+<p class="lead">{{ error }}</p>
+<p><a class="button" href="{{ url_for('device.dashboard') }}">Back to the overview</a></p>
+{% endblock %}

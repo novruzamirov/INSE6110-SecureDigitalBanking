@@ -1,0 +1,17 @@
+{% extends "device.html" %}
+{% block content %}
+<h1>Notifications</h1>
+<p class="lead">The bank signs every balance notification. A message with an invalid signature is never shown as genuine.</p>
+{% for n in notifications %}
+<article class="message">
+  <header>
+    <strong>{{ n.notification.amount_cents | money }} received</strong>
+    {{ m.verdict(n.verified, 'Signed by the bank', 'INVALID SIGNATURE') }}
+  </header>
+  <p>From account <span class="mono">{{ n.notification.from_account }}</span> on {{ n.notification.created_at | when }}. New balance: {{ n.notification.new_balance_cents | money }}.</p>
+  <details class="doc"><summary>Signed document</summary><pre>{{ n.notification | pretty }}</pre><p class="sig">Signature<code>{{ n.signature }}</code></p></details>
+</article>
+{% else %}
+<p class="empty">No notifications yet. You get one when somebody sends you money.</p>
+{% endfor %}
+{% endblock %}

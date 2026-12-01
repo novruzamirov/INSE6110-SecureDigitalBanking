@@ -1,0 +1,67 @@
+{% macro csrf_field() %}<input type="hidden" name="csrf" value="{{ csrf() }}">{% endmacro %}
+
+{% macro verdict(ok, yes, no) %}<span class="chip {{ 'good' if ok else 'bad' }}">{{ yes if ok else no }}</span>{% endmacro %}
+
+{% macro fields(pairs) %}
+<dl class="fields">
+  {% for label, value in pairs %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+</dl>
+{% endmacro %}
+
+{% macro steps(call) %}
+<ol class="steps">
+  {% for s in call.steps %}
+  <li class="{{ s.actor }} {{ '' if s.ok else 'failed' }}">
+    <span class="actor">{{ {'customer': 'Customer', 'bank': 'Bank', 'ca': 'CA', 'attacker': 'Attacker'}[s.actor] }}</span>
+    <span class="what">{{ s.title }}</span>
+    {% if s.algorithm %}<span class="algo">{{ s.algorithm }}</span>{% endif %}
+    {% if s.detail %}<dl class="mini">{% for k, v in s.detail.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro call_card(call, open=false) %}
+<details class="call {{ 'refused' if call.error }}" {{ 'open' if open }}>
+  <summary>
+    <span class="label">{{ call.label }}</span>
+    <span class="path">{{ call.method }} {{ call.path }}</span>
+    <span class="chip {{ 'bad' if call.error else 'good' }}">{{ call.status or 'no answer' }}</span>
+  </summary>
+  {{ steps(call) }}
+  {% if call.error %}<p class="reason">{{ call.error }}</p>{% endif %}
+  {% if call.sent_wire or call.got_wire %}
+  <div class="compare">
+    <div>
+      <h4>What the customer sees</h4>
+      {% if call.sent_plain %}<pre>{{ call.sent_plain | pretty }}</pre>{% endif %}
+      {% if call.got_plain %}<pre>{{ call.got_plain | pretty }}</pre>{% endif %}
+    </div>
+    <div class="wire">
+      <h4>What travels on the network</h4>
+      {% if call.sent_wire %}<pre>{{ call.sent_wire | pretty }}</pre>{% endif %}
+      {% if call.got_wire %}<pre>{{ call.got_wire | pretty }}</pre>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</details>
+{% endmacro %}
+
+{% macro transaction_rows(transactions, names) %}
+<div class="scroll"><table>
+  <thead><tr><th>Date</th><th>Details</th><th class="num">Amount</th><th>Bank signature</th></tr></thead>
+  <tbody>
+  {% for t in transactions %}
+  {% set other = t.receipt.recipient_account if t.direction == 'sent' else t.receipt.sender_account %}
+  <tr>
+    <td>{{ t.receipt.processed_at | when }}</td>
+    <td>{{ 'To' if t.direction == 'sent' else 'From' }} {{ names.get(other, 'account ' ~ other) }}</td>
+    <td class="num {{ t.direction }}">{{ '−' if t.direction == 'sent' else '+' }}{{ t.receipt.amount_cents | money }}</td>
+    <td>{{ verdict(t.verified, 'Verified', 'INVALID') }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4" class="empty">No transactions yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}

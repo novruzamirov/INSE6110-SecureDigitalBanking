@@ -1,0 +1,23 @@
+{% extends "device.html" %}
+{% block content %}
+<h1>Transfer completed</h1>
+<section class="receipt">
+  <div class="amount"><strong>{{ transfer.receipt.amount_cents | money }}</strong><span>to account <span class="mono">{{ transfer.receipt.recipient_account }}</span></span></div>
+  <p>{{ m.verdict(transfer.verified, 'Bank signature verified', 'INVALID SIGNATURE') }} {{ m.verdict(transfer.hash_matches, 'Matches the signed request', 'DOES NOT MATCH') }}</p>
+  <p class="note">Balance after this transfer: {{ transfer.balance_cents | money }}</p>
+</section>
+
+<h2>Try to attack this payment</h2>
+<p>These buttons really send the attack to the bank.</p>
+<div class="attacks-inline">
+  {% for kind, title, text in [('replay', 'Replay it', 'Send the same signed payment a second time.'), ('alter', 'Change the amount', 'Add $50.00 and keep the old signature.'), ('forge', 'Forge the receipt', 'Change the amount on the receipt and check its signature.')] %}
+  <form method="post" action="{{ url_for('device.attack_receipt') }}">{{ m.csrf_field() }}<input type="hidden" name="kind" value="{{ kind }}"><button class="button danger">{{ title }}</button><span>{{ text }}</span></form>
+  {% endfor %}
+</div>
+
+<h2>Documents</h2>
+<div class="chain">
+  <section class="customerside"><h3>Payment, signed by the customer</h3><pre>{{ transfer.payment | pretty }}</pre><p class="sig">Signature<code>{{ transfer.payment_signature }}</code></p></section>
+  <section class="bankside"><h3>Receipt, signed by the bank</h3><pre>{{ transfer.receipt | pretty }}</pre><p class="sig">Signature<code>{{ transfer.signature }}</code></p></section>
+</div>
+{% endblock %}

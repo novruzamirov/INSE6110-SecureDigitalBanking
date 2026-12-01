@@ -59,13 +59,22 @@ sequenceDiagram
 | Protection of stored account data | Encryption at rest |
 | Replay protection | Unique payment IDs, timestamps and random values checked against stored records |
 
+## 🏗️ System architecture
+
+Blue is the frontend, orange is the backend. Click the image to enlarge it.
+
+[![System architecture: what runs on the frontend and the backend, with the algorithm used at each step](docs/system-architecture.png)](docs/system-architecture.png)
+
 ## 📁 Repository structure
 
 ```text
 .
 ├── backend/    Python backend: cryptographic functions and APIs
-└── frontend/   Web interface that uses the backend APIs
+├── frontend/   Web interface that uses the backend APIs
+└── docs/       System architecture image
 ```
+
+How to start: [backend](backend/README.md) first, then [frontend](frontend/README.md).
 
 ## 🤝 Working together
 

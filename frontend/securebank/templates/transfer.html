@@ -1,0 +1,27 @@
+{% extends "device.html" %}
+{% block content %}
+<h1>Send money</h1>
+<p class="lead">Available balance: <strong>{{ summary.balance_cents | money }}</strong></p>
+{% if not bank.signing_key %}
+<p class="flash info">Your private key is not on this device, so payments cannot be signed here.</p>
+{% elif not recipients %}
+<p class="empty">You have no saved recipients. <a href="{{ url_for('device.recipients') }}">Add one</a> first.</p>
+{% else %}
+<form class="form" method="post" action="{{ url_for('device.transfer') }}">
+  {{ m.csrf_field() }}
+  <label>Recipient
+    <select name="recipient" required>
+      {% for r in recipients %}<option value="{{ r.account_number }}" {{ 'selected' if form.get('recipient') == r.account_number }}>{{ r.nickname }} · {{ r.account_number }}</option>{% endfor %}
+    </select></label>
+  <label>Amount (CAD)<input name="amount" required inputmode="decimal" placeholder="100.00" value="{{ form.get('amount', '') }}" autocomplete="off"><small>Up to $10,000.00 per transfer.</small></label>
+  <button class="button">Sign and send</button>
+</form>
+{% endif %}
+<h2>What happens when you send</h2>
+<ol class="plain">
+  <li>A unique payment ID, a random value and a timestamp are added.</li>
+  <li>Your private key signs the whole payment.</li>
+  <li>The signed payment is encrypted with the session key and sent.</li>
+  <li>The bank checks everything and returns a signed receipt, which this device verifies.</li>
+</ol>
+{% endblock %}

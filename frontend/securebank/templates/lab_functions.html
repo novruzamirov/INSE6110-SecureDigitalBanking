@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Backend functions · SecureBank{% endblock %}
+{% block content %}
+<section class="intro">
+  <div>
+    <h1>Backend functions</h1>
+    <p class="lead">The backend's own code, executed just now in a sandbox with its own keys and database. Nothing is simulated or copied: open the source of each function to compare.</p>
+  </div>
+  <div class="score"><strong>{{ passed }} of {{ checks }}</strong><span>checks passed</span><a class="button quiet" href="{{ url_for('lab.function_list') }}">Run again</a></div>
+</section>
+{% for module, title, items in groups %}
+<h2>{{ title }} <code>app/{{ module }}.py</code></h2>
+<div class="demos">
+{% for d in items %}
+<article class="demo {{ '' if d.passed else 'open-hole' }}">
+  <div class="head"><h3>{{ d.title }}</h3>{{ m.verdict(d.passed, 'Passed', 'FAILED') }}</div>
+  <p>{{ d.goal }}</p>
+  <p class="names">{% for f in d.functions %}<code>{{ f }}</code> {% endfor %}</p>
+  {{ m.fields(d.rows) }}
+  <ul class="checks">{% for text, ok in d.checks %}<li class="{{ 'ok' if ok else 'ko' }}">{{ text }}</li>{% endfor %}</ul>
+  {% if d.error %}<p class="reason">{{ d.error }}</p>{% endif %}
+  {% for name, code in d.source %}<details class="doc"><summary>Source of <code>{{ name }}</code></summary><pre>{{ code }}</pre></details>{% endfor %}
+</article>
+{% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

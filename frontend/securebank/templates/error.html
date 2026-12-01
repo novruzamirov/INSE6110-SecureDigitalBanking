@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="lead">{{ message }}</p>
+{% if hint %}<p>{{ hint }}</p>{% endif %}
+<p><a class="button" href="{{ url_for('home.index') }}">Back to the start page</a></p>
+{% endblock %}

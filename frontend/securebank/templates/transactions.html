@@ -1,0 +1,9 @@
+{% extends "device.html" %}
+{% block content %}
+<h1>Transactions</h1>
+<p class="lead">Each entry is a receipt signed by the bank. This device verified every signature with the bank's certificate.</p>
+{{ m.transaction_rows(transactions, names) }}
+{% for t in transactions %}
+<details class="doc"><summary>Receipt {{ t.receipt.receipt_id }}</summary><pre>{{ t.receipt | pretty }}</pre><p class="sig">Signature<code>{{ t.signature }}</code></p></details>
+{% endfor %}
+{% endblock %}

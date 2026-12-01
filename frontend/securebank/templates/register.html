@@ -1,0 +1,13 @@
+{% extends "device.html" %}
+{% block content %}
+<h1>Register</h1>
+<p class="lead">Your signing key is created on this device. Only the public half is sent to the bank.</p>
+<form class="form" method="post" action="{{ url_for('device.register') }}">
+  {{ m.csrf_field() }}
+  <label>Full name<input name="full_name" required maxlength="100" value="{{ form.get('full_name', '') }}" autocomplete="off"></label>
+  <label>Username<input name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" value="{{ form.get('username', '') }}" autocomplete="off"><small>Letters, digits and underscore.</small></label>
+  <label>Password<input type="password" name="password" required minlength="10" maxlength="128" autocomplete="new-password"><small>At least 10 characters. It also encrypts your private key on this device.</small></label>
+  <label>Repeat the password<input type="password" name="password2" required minlength="10" maxlength="128" autocomplete="new-password"></label>
+  <button class="button">Create the account</button>
+</form>
+{% endblock %}

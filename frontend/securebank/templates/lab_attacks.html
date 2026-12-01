@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Attack lab · SecureBank{% endblock %}
+{% block content %}
+<section class="intro" id="top">
+  <div>
+    <h1>Attack lab</h1>
+    <p class="lead">Each attack is really sent to the running bank, using throwaway customers. The verdict comes from the real answer, and where possible the same request is first sent unmodified as a control.</p>
+  </div>
+  <div class="score">
+    {% if results %}<strong>{{ blocked }} of {{ results | length }}</strong><span>blocked{% if results | length < total %} · {{ total - results | length }} not run yet{% endif %}</span>
+    {% else %}<strong>{{ total }}</strong><span>attacks</span>{% endif %}
+    <form method="post" action="{{ url_for('lab.run_attack') }}">{{ m.csrf_field() }}<button class="button danger" name="attack" value="all">Run all attacks</button></form>
+  </div>
+</section>
+{% for key, title, text, items in groups %}
+<section class="attack-group" id="{{ key }}">
+  <header><div><h2>{{ title }}</h2><p>{{ text }}</p></div>
+    <form method="post" action="{{ url_for('lab.run_attack') }}">{{ m.csrf_field() }}<button class="button quiet" name="attack" value="group:{{ key }}">Run this group</button></form></header>
+  {% for a in items %}
+  {% set r = results.get(a.id) %}
+  <article class="attack {{ '' if not r else 'blocked' if r.blocked else 'open-hole' }}" id="{{ a.id }}">
+    <div class="head">
+      <h3>{{ a.title }}</h3>
+      {% if r %}<span class="chip {{ 'good' if r.blocked else 'bad' }}">{{ 'Blocked' if r.blocked else 'NOT BLOCKED' }}</span>{% endif %}
+      <form method="post" action="{{ url_for('lab.run_attack') }}">{{ m.csrf_field() }}<button class="link" name="attack" value="{{ a.id }}">{{ 'Run again' if r else 'Run' }}</button></form>
+    </div>
+    <p>{{ a.attempt }}</p>
+    <p class="defence">Defence: {{ a.defence }}</p>
+    {% if r %}<p class="observed">{{ r.observed }}</p>
+    {% if r.evidence %}<details><summary>Evidence</summary>{{ m.fields(r.evidence) }}</details>{% endif %}{% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

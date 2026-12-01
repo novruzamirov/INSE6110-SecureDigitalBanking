@@ -1,0 +1,16 @@
+{% extends "device.html" %}
+{% block content %}
+<h1>Keys and certificate</h1>
+<p class="lead">Your certificate is public. Your private key stays on this device.</p>
+<h2>Your certificate</h2>
+{{ m.fields(certificate.items()) }}
+<h2>Your private key</h2>
+{% if key_file %}
+{{ m.fields([('File on this device', key_name), ('First line of the file', key_file), ('Protection', 'Encrypted with your password, readable only by your computer account'), ('Used for', 'Signing payments (ECDSA P-256 / SHA-256)')]) }}
+{% else %}
+<p class="flash info">This device does not hold the private key for {{ bank.username }}. The account can be viewed here, but payments cannot be signed.</p>
+{% endif %}
+<h2>Current session</h2>
+{{ m.fields(bank.handshake_info.items()) }}
+<p class="note">The session key only exists in memory. Logging out destroys it on both sides.</p>
+{% endblock %}

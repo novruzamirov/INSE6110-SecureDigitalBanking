@@ -1,0 +1,11 @@
+{% extends "device.html" %}
+{% block layout %}wide{% endblock %}
+{% block content %}
+<h1>Protocol log</h1>
+<p class="lead">Every message between this device and the bank. Left: what the customer sees. Right: what an eavesdropper would record.</p>
+{% if calls %}
+<form method="post" action="{{ url_for('device.clear_protocol') }}">{{ m.csrf_field() }}<button class="link">Clear the log</button></form>
+{% for call in calls %}{{ m.call_card(call) }}{% endfor %}
+{% else %}<p class="empty">No messages yet.</p>{% endif %}
+{% endblock %}
+{% block aside %}{% endblock %}

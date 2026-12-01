@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Coverage · SecureBank{% endblock %}
+{% block content %}
+<section class="intro">
+  <div><h1>Coverage</h1><p class="lead">Endpoints are read from the running backend, functions from its source code. Anything new that this interface does not use yet shows up here.</p></div>
+  <div class="score"><strong>{{ endpoints | selectattr(1) | list | length }} of {{ endpoints | length }}</strong><span>endpoints</span><strong>{{ code | selectattr('where') | list | length }} of {{ code | length }}</strong><span>functions and classes</span></div>
+</section>
+<h2>API endpoints</h2>
+<div class="scroll"><table><thead><tr><th>Endpoint</th><th>Used by</th></tr></thead><tbody>
+{% for e, where in endpoints %}<tr><td class="mono">{{ e }}</td><td>{% if where %}{{ where }}{% else %}<span class="chip bad">not used yet</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<h2>Functions and classes</h2>
+<div class="scroll"><table><thead><tr><th>Name</th><th>Kind</th><th>Shown in</th></tr></thead><tbody>
+{% for c in code %}<tr><td class="mono">{{ c.name }}</td><td>{{ c.kind }}</td><td>{% if c.where %}{{ c.where }}{% else %}<span class="chip bad">not used yet</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

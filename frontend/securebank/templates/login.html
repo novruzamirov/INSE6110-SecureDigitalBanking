@@ -1,0 +1,12 @@
+{% extends "device.html" %}
+{% block content %}
+<h1>Log in</h1>
+<p class="lead">Your password travels inside the encrypted channel and unlocks your private key on this device.</p>
+<form class="form" method="post" action="{{ url_for('device.login') }}">
+  {{ m.csrf_field() }}
+  <label>Username<input name="username" required maxlength="32" value="{{ username }}" autocomplete="off"></label>
+  <label>Password<input type="password" name="password" required maxlength="128" autocomplete="off"></label>
+  <button class="button">Log in</button>
+</form>
+<p class="note">No account yet? <a href="{{ url_for('device.register') }}">Register</a>. After 5 wrong passwords the bank locks the account for 15 minutes.</p>
+{% endblock %}

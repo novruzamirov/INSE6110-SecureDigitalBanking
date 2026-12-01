@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SecureBank{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{{ 'device-' ~ device.id if device else '' }}">
+<header class="topbar">
+  <a class="brand" href="{{ url_for('home.index') }}">SecureBank</a>
+  <nav class="switch" aria-label="Customer">
+    {% for d in devices.values() %}
+    <a class="dev-{{ d.id }} {{ 'on' if device and device.id == d.id }}" href="{{ url_for('device.start', device_id=d.id) }}">{{ d.short }}</a>
+    {% endfor %}
+  </nav>
+  <nav class="labs" aria-label="Demonstrations">
+    {% for endpoint, label in [('lab.attack_list', 'Attack lab'), ('lab.function_list', 'Backend functions'), ('lab.data_at_rest', 'Data at rest'), ('lab.coverage', 'Coverage')] %}
+    <a class="{{ 'on' if request.endpoint == endpoint }}" href="{{ url_for(endpoint) }}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+</header>
+{% block subnav %}{% endblock %}
+<main class="{% block layout %}wide{% endblock %}">
+  <div class="content">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="flash {{ category }}" role="status">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </div>
+  {% block aside %}{% endblock %}
+</main>
+</body>
+</html>

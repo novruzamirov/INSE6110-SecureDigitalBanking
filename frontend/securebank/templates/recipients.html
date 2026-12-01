@@ -1,0 +1,23 @@
+{% extends "device.html" %}
+{% block content %}
+<h1>Recipients</h1>
+<p class="lead">Money can only be sent to saved recipients. Your nicknames are encrypted in the bank's database.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Nickname</th><th>Account number</th><th></th></tr></thead>
+  <tbody>
+  {% for r in recipients %}
+  <tr><td>{{ r.nickname }}</td><td class="mono">{{ r.account_number }}</td>
+    <td class="num"><form method="post" action="{{ url_for('device.remove_recipient') }}">{{ m.csrf_field() }}<input type="hidden" name="recipient_id" value="{{ r.id }}"><button class="link" aria-label="Remove {{ r.nickname }}">Remove</button></form></td></tr>
+  {% else %}
+  <tr><td colspan="3" class="empty">No recipients yet. Add one with their account number.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<h2>Add a recipient</h2>
+<form class="form inline" method="post" action="{{ url_for('device.recipients') }}">
+  {{ m.csrf_field() }}
+  <label>Account number<input name="account_number" required inputmode="numeric" pattern="[0-9 ]{10,14}" placeholder="10 digits" autocomplete="off"></label>
+  <label>Nickname<input name="nickname" required maxlength="50" autocomplete="off"></label>
+  <button class="button">Add</button>
+</form>
+{% endblock %}
