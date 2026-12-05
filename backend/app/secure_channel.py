@@ -1,19 +1,3 @@
-"""Application-layer secure channel.
-
-After the handshake (see routers/public.py) client and bank share a 256-bit AES key. Every protected
-request and response is an AES-256-GCM envelope:
-
-    request  body : {"session_id", "nonce", "ciphertext"}
-    plaintext     : {"seq": <int>, "data": {...}}
-    associated data (request) : "request|<session_id>|<path>"
-    associated data (response): "response|<session_id>|<path>|<seq>"
-
-- Confidentiality + integrity: GCM encryption and tag.
-- Binding the path in the AAD stops an encrypted request being replayed against another endpoint.
-- `seq` must strictly increase in each session, so a captured envelope cannot be replayed.
-Session keys only live in memory and are discarded on logout or expiry.
-"""
-
 import json
 import secrets
 import threading
@@ -91,7 +75,6 @@ class SecureContext:
     data: dict
 
     def parse(self, model: type[BaseModel]):
-        """Validate the decrypted payload. Error details never echo the submitted values (e.g. passwords)."""
         try:
             return model.model_validate(self.data)
         except ValidationError as e:
@@ -99,14 +82,12 @@ class SecureContext:
             raise HTTPException(status_code=422, detail=errors) from None
 
     def reply(self, data) -> dict:
-        """Encrypt the response with the session key."""
         aad = f"response|{self.session.id}|{self.path}|{self.seq}".encode()
         nonce, ct = aead_encrypt(self.session.key, canonical_json({"seq": self.seq, "data": data}), aad)
         return {"nonce": b64e(nonce), "ciphertext": b64e(ct)}
 
 
 def secure_channel(request: Request, envelope: EncryptedRequest) -> SecureContext:
-    """FastAPI dependency: authenticate and decrypt the request envelope."""
     session = sessions.get(envelope.session_id)
     if session is None:
         raise HTTPException(status_code=401, detail="Invalid or expired secure session")
@@ -118,7 +99,6 @@ def secure_channel(request: Request, envelope: EncryptedRequest) -> SecureContex
         message = json.loads(plaintext)
         seq, data = message["seq"], message["data"]
     except (InvalidTag, ValueError, KeyError, TypeError):
-        # Wrong key, tampered ciphertext, wrong endpoint, or malformed message.
         raise HTTPException(status_code=400, detail="Message could not be authenticated") from None
 
     if type(seq) is not int or not isinstance(data, dict):
@@ -133,7 +113,6 @@ def secure_channel(request: Request, envelope: EncryptedRequest) -> SecureContex
 
 
 def authenticated(ctx: SecureContext = Depends(secure_channel)) -> SecureContext:
-    """Like `secure_channel`, but the customer must also be logged in on this session."""
     if ctx.session.user_id is None:
         raise HTTPException(status_code=401, detail="Login required")
     return ctx

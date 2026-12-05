@@ -1,5 +1,3 @@
-"""SecureBank web interface (Flask). Every page is rendered in Python; there is no JavaScript."""
-
 import hmac
 import json
 import secrets
@@ -20,8 +18,6 @@ DEVICES = {
 
 
 class ClientRegistry:
-    """One BankClient per (browser, device), kept in memory: session keys are never written to disk."""
-
     def __init__(self, base_url: str, data_dir):
         self.base_url, self.data_dir = base_url, data_dir
         self._clients: dict[tuple[str, str], BankClient] = {}
@@ -47,7 +43,7 @@ def create_app(**overrides) -> Flask:
         SESSION_COOKIE_NAME="securebank_frontend",
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Strict",
-        TRUSTED_HOSTS=["127.0.0.1", "localhost"],  # refuse requests through other host names (DNS rebinding)
+        TRUSTED_HOSTS=["127.0.0.1", "localhost"],
         MAX_CONTENT_LENGTH=64 * 1024,
         BANK_API_URL=settings.BANK_API_URL,
         DATA_DIR=settings.DATA_DIR,
@@ -63,7 +59,6 @@ def create_app(**overrides) -> Flask:
 
     @app.before_request
     def protect_forms():
-        """Every form carries a secret token, so another website cannot submit payments for the customer."""
         session.setdefault("browser", secrets.token_urlsafe(16))
         session.setdefault("csrf", secrets.token_urlsafe(32))
         if request.method == "POST" and not hmac.compare_digest(
@@ -90,13 +85,13 @@ def create_app(**overrides) -> Flask:
     @app.errorhandler(404)
     @app.errorhandler(405)
     def http_error(error):
-        if isinstance(error, SecurityError):  # unknown host name: no page can be built for it
+        if isinstance(error, SecurityError):
             return "Open this site through http://127.0.0.1", 400
-        return render_template("error.html", title=f"{error.code} · {error.name}", message=error.description,
+        return render_template("error.html", title=f"{error.code} - {error.name}", message=error.description,
                                hint=""), error.code
 
     app.jinja_env.filters["money"] = money
-    app.jinja_env.filters["when"] = lambda ts: time.strftime("%b %d, %Y · %H:%M:%S", time.localtime(ts))
+    app.jinja_env.filters["when"] = lambda ts: time.strftime("%b %d, %Y, %H:%M:%S", time.localtime(ts))
     app.jinja_env.filters["clock"] = lambda ts: time.strftime("%H:%M:%S", time.localtime(ts))
     app.jinja_env.filters["pretty"] = lambda obj: json.dumps(obj, indent=2, ensure_ascii=False)
     app.jinja_env.globals.update(csrf=lambda: session["csrf"], devices=DEVICES)

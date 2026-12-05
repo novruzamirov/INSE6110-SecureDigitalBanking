@@ -1,5 +1,3 @@
-"""Money transfers: signed payment request -> bank checks -> signed receipt + signed notification."""
-
 import binascii
 import sqlite3
 import time
@@ -21,21 +19,11 @@ router = APIRouter(prefix="/api", tags=["transfers"])
 
 @router.post("/transfers", response_model=EncryptedResponse)
 def create_transfer(ctx: SecureContext = Depends(authenticated), conn: sqlite3.Connection = Depends(get_db)):
-    """Bank checks, in order:
-    1. the customer's certificate was issued by the CA and is valid,
-    2. the ECDSA signature over the payment is valid (authenticity, integrity, non-repudiation),
-    3. the sender account belongs to the logged-in customer,
-    4. the timestamp is fresh and the payment ID / random value were never seen (replay protection),
-    5. the recipient is one of the customer's saved recipients,
-    6. the sender has sufficient funds.
-    Then both balances are updated and the transfer is logged in one atomic transaction.
-    """
     body: TransferRequest = ctx.parse(TransferRequest)
     payment = body.payment.model_dump()
     signed_bytes = canonical_json(payment)
     user = get_user_account(conn, ctx.session.user_id)
 
-    # 1 + 2. Certificate and signature
     cert = x509.load_pem_x509_certificate(user["certificate_pem"].encode("ascii"))
     if not verify_certificate(cert):
         raise HTTPException(status_code=403, detail="Customer certificate is not valid")
@@ -46,11 +34,9 @@ def create_transfer(ctx: SecureContext = Depends(authenticated), conn: sqlite3.C
     if not verify(cert.public_key(), signature, signed_bytes):
         raise HTTPException(status_code=401, detail="Invalid payment signature")
 
-    # 3. Ownership
     if payment["sender_account"] != user["account_number"]:
         raise HTTPException(status_code=403, detail="Sender account does not belong to you")
 
-    # 4a. Freshness
     now = int(time.time())
     if abs(now - payment["timestamp"]) > config.PAYMENT_MAX_AGE_SECONDS:
         raise HTTPException(status_code=400, detail="Payment request expired or timestamp invalid")
@@ -60,7 +46,6 @@ def create_transfer(ctx: SecureContext = Depends(authenticated), conn: sqlite3.C
     except (ValueError, binascii.Error):
         raise HTTPException(status_code=422, detail="Nonce must be base64 of at least 16 random bytes") from None
 
-    # 5. Known recipient
     if not conn.execute("SELECT 1 FROM recipients WHERE user_id = ? AND account_number = ?",
                         (user["id"], payment["recipient_account"])).fetchone():
         raise HTTPException(status_code=403, detail="Recipient is not in your saved recipients")
@@ -69,12 +54,10 @@ def create_transfer(ctx: SecureContext = Depends(authenticated), conn: sqlite3.C
     sender, recipient, amount = payment["sender_account"], payment["recipient_account"], payment["amount_cents"]
 
     with transaction(conn):
-        # 4b. Replay check against stored records (UNIQUE constraints are a second line of defence)
         if conn.execute("SELECT 1 FROM transactions WHERE payment_id = ? OR nonce = ?",
                         (payment["payment_id"], payment["nonce"])).fetchone():
             raise HTTPException(status_code=409, detail="Duplicate payment rejected (replay detected)")
 
-        # 6. Funds
         sender_balance = read_balance(conn, sender)
         if sender_balance < amount:
             raise HTTPException(status_code=400, detail="Insufficient funds")
@@ -83,7 +66,6 @@ def create_transfer(ctx: SecureContext = Depends(authenticated), conn: sqlite3.C
         write_balance(conn, sender, sender_balance)
         write_balance(conn, recipient, recipient_balance)
 
-        # Signed receipt for the sender. request_hash ties it to the exact request that was signed.
         receipt = {
             "receipt_id": str(uuid.uuid4()),
             "payment_id": payment["payment_id"],
@@ -105,7 +87,6 @@ def create_transfer(ctx: SecureContext = Depends(authenticated), conn: sqlite3.C
              receipt_signature, now),
         )
 
-        # Signed balance notification for the recipient
         notification = {
             "notification_id": str(uuid.uuid4()),
             "type": "CREDIT",

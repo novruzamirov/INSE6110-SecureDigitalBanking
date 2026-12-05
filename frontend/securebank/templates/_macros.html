@@ -56,7 +56,7 @@
   <tr>
     <td>{{ t.receipt.processed_at | when }}</td>
     <td>{{ 'To' if t.direction == 'sent' else 'From' }} {{ names.get(other, 'account ' ~ other) }}</td>
-    <td class="num {{ t.direction }}">{{ '−' if t.direction == 'sent' else '+' }}{{ t.receipt.amount_cents | money }}</td>
+    <td class="num {{ t.direction }}">{{ '-' if t.direction == 'sent' else '+' }}{{ t.receipt.amount_cents | money }}</td>
     <td>{{ verdict(t.verified, 'Verified', 'INVALID') }}</td>
   </tr>
   {% else %}

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m %}
-{% block title %}Backend functions · SecureBank{% endblock %}
+{% block title %}Backend functions - SecureBank{% endblock %}
 {% block content %}
 <section class="intro">
   <div>
     <h1>Backend functions</h1>
-    <p class="lead">The backend's own code, executed just now in a sandbox with its own keys and database. Nothing is simulated or copied: open the source of each function to compare.</p>
+    <p class="lead">These are the real backend functions, run in a separate test folder with their own keys and database. Open a function to see its source code.</p>
   </div>
   <div class="score"><strong>{{ passed }} of {{ checks }}</strong><span>checks passed</span><a class="button quiet" href="{{ url_for('lab.function_list') }}">Run again</a></div>
 </section>

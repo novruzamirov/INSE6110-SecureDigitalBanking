@@ -1,5 +1,3 @@
-"""SQLite storage. Sensitive columns (suffix `_enc`) are AES-GCM encrypted at rest."""
-
 import sqlite3
 from contextlib import contextmanager
 
@@ -23,7 +21,6 @@ CREATE TABLE IF NOT EXISTS accounts (
     balance_enc    TEXT    NOT NULL
 );
 
--- "Known recipients": a customer can only send money to accounts saved here.
 CREATE TABLE IF NOT EXISTS recipients (
     id             INTEGER PRIMARY KEY,
     user_id        INTEGER NOT NULL REFERENCES users(id),
@@ -32,7 +29,6 @@ CREATE TABLE IF NOT EXISTS recipients (
     UNIQUE (user_id, account_number)
 );
 
--- Transfer log. payment_id and nonce are UNIQUE: a replayed request can never be stored twice.
 CREATE TABLE IF NOT EXISTS transactions (
     id                INTEGER PRIMARY KEY,
     payment_id        TEXT    NOT NULL UNIQUE,
@@ -58,7 +54,6 @@ CREATE TABLE IF NOT EXISTS notifications (
 
 
 def connect() -> sqlite3.Connection:
-    # isolation_level=None: we control transactions explicitly with `transaction()`.
     conn = sqlite3.connect(config.DB_PATH, isolation_level=None, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -72,7 +67,6 @@ def init_db() -> None:
 
 
 def get_db():
-    """FastAPI dependency: one connection per request."""
     conn = connect()
     try:
         yield conn
@@ -82,7 +76,6 @@ def get_db():
 
 @contextmanager
 def transaction(conn: sqlite3.Connection):
-    """BEGIN IMMEDIATE takes the write lock up front, so balance checks and updates are atomic."""
     conn.execute("BEGIN IMMEDIATE")
     try:
         yield conn

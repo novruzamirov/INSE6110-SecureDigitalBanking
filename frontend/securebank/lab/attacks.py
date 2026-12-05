@@ -1,10 +1,3 @@
-"""Attacks on the running bank. Each one is really sent; the verdict comes from the real answer.
-
-Where it makes sense, the same request is first sent unmodified (the control): this proves the
-attack fails because of the attack, not because the request was broken in the first place.
-All attacks use throwaway customers named lab_..., never the customers of the demo.
-"""
-
 import datetime as dt
 import json
 import secrets
@@ -18,7 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import NameOID
 
 from ..client import BankClient, BankError, TrustError, crypto
-from ..client.crypto import b64d, b64e, canonical_json
+from ..client.crypto import from_b64, to_b64, json_bytes
 from ..client.device import DeviceStore
 
 GROUPS = [
@@ -60,8 +53,6 @@ def attack(group: str, title: str, attempt: str, defence: str):
 
 
 class Lab:
-    """Creates throwaway customers on the real bank."""
-
     PASSWORD = "lab-only-password"
 
     def __init__(self, base_url: str):
@@ -90,7 +81,7 @@ class Lab:
 
 def short(text, length: int = 96) -> str:
     text = text if isinstance(text, str) else json.dumps(text)
-    return text if len(text) <= length else text[:length] + "…"
+    return text if len(text) <= length else text[:length] + "..."
 
 
 def answer(response: httpx.Response) -> str:
@@ -99,7 +90,6 @@ def answer(response: httpx.Response) -> str:
 
 
 def expect(status: int, send, evidence=()) -> Outcome:
-    """`send` must be refused by the bank with exactly this status."""
     try:
         send()
     except BankError as error:
@@ -108,10 +98,8 @@ def expect(status: int, send, evidence=()) -> Outcome:
 
 
 def control(passed: bool, text: str) -> tuple[str, str]:
-    return "Control", f"{text}: {'accepted, as it should be' if passed else 'FAILED — the test setup is broken'}"
+    return "Control", f"{text}: {'accepted, as it should be' if passed else 'FAILED, the test setup is broken'}"
 
-
-# ============================================================ eavesdropping
 
 @attack("eavesdropping", "Read a balance from the network",
         "Capture the request and the response of a balance query and look for readable information.",
@@ -137,7 +125,7 @@ def decrypt_other_key(lab):
     alice, _ = lab.pair()
     path = "/api/account/summary"
     response = alice.raw("POST", path, alice.envelope(path, {}))
-    alice.open(path, alice.seq, response.json())  # control: the right key works
+    alice.open(path, alice.seq, response.json())
     eve = lab.connected()
     own_key = eve.key_fingerprint()
     eve.session_id = alice.session_id
@@ -152,11 +140,11 @@ def decrypt_other_key(lab):
 
 @attack("eavesdropping", "Derive the session key from the public values",
         "The attacker saw both public keys and the session ID of the handshake, and combines them with a private key of their own.",
-        "Elliptic-curve Diffie–Hellman: the secret needs one of the two private keys")
+        "Elliptic-curve Diffie-Hellman: the secret needs one of the two private keys")
 def derive_from_handshake(lab):
     alice = lab.connected()
     mine = crypto.new_key()
-    guesses = [crypto.derive_session_key(mine, crypto.public_from_raw(b64d(alice.handshake_info[name])),
+    guesses = [crypto.make_session_key(mine, crypto.public_from_raw(from_b64(alice.handshake_info[name])),
                                          alice.session_id)
                for name in ("Customer ephemeral public key", "Bank ephemeral public key")]
     return Outcome(alice.key not in guesses, "Neither derived key equals the session key" if alice.key not in guesses
@@ -164,8 +152,6 @@ def derive_from_handshake(lab):
                    [("Seen on the network", short(alice.handshake_info["Bank ephemeral public key"])),
                     ("Session key fingerprint", alice.key_fingerprint())])
 
-
-# ============================================================ altered details
 
 @attack("altered", "Flip one bit of an encrypted request",
         "Change a single bit of the ciphertext on its way to the bank.",
@@ -175,9 +161,9 @@ def flip_bit(lab):
     path = "/api/account/summary"
     good = alice.raw("POST", path, alice.envelope(path, {}))
     envelope = alice.envelope(path, {})
-    ciphertext = bytearray(b64d(envelope["ciphertext"]))
+    ciphertext = bytearray(from_b64(envelope["ciphertext"]))
     ciphertext[0] ^= 1
-    altered = {**envelope, "ciphertext": b64e(bytes(ciphertext))}
+    altered = {**envelope, "ciphertext": to_b64(bytes(ciphertext))}
     response = alice.raw("POST", path, altered)
     return Outcome(response.status_code == 400, answer(response), [
         control(good.status_code == 200, "Same request, unmodified"),
@@ -192,10 +178,10 @@ def alter_response(lab):
     path = "/api/account/summary"
     body = alice.raw("POST", path, alice.envelope(path, {})).json()
     alice.open(path, alice.seq, body)
-    ciphertext = bytearray(b64d(body["ciphertext"]))
+    ciphertext = bytearray(from_b64(body["ciphertext"]))
     ciphertext[-1] ^= 1
     try:
-        alice.open(path, alice.seq, {**body, "ciphertext": b64e(bytes(ciphertext))})
+        alice.open(path, alice.seq, {**body, "ciphertext": to_b64(bytes(ciphertext))})
     except TrustError as error:
         return Outcome(True, f"Refused by the device: {error}", [control(True, "Unmodified response")])
     return Outcome(False, "The device ACCEPTED the altered response")
@@ -253,7 +239,7 @@ def forge_receipt(lab):
     forged = alice.check_bank_signature(fake, done["signature"])
     return Outcome(genuine and not forged, "Signature check failed on the forged receipt" if not forged
                    else "The forged receipt was ACCEPTED",
-                   [control(genuine, "Genuine receipt"), ("Forged", "amount_cents 100 → 99999")])
+                   [control(genuine, "Genuine receipt"), ("Forged", "amount_cents 100 -> 99999")])
 
 
 @attack("altered", "Forge a notification",
@@ -268,8 +254,6 @@ def forge_notification(lab):
     return Outcome(note["verified"] and not forged, "Signature check failed on the forged notification" if not forged
                    else "The forged notification was ACCEPTED", [control(note["verified"], "Genuine notification")])
 
-
-# ============================================================ invalid signatures or keys
 
 def _certificate(subject: str, public_key, issuer: str, issuer_key, is_ca: bool) -> x509.Certificate:
     def name(cn):
@@ -286,9 +270,8 @@ def _pem(cert: x509.Certificate) -> str:
     return cert.public_bytes(serialization.Encoding.PEM).decode()
 
 
+# proxy between the client and the real bank
 class ManInTheMiddle(httpx.BaseTransport):
-    """Sits between the customer and the real bank and replaces some answers."""
-
     def __init__(self, replace: dict):
         self.replace, self.inner, self.used = replace, httpx.HTTPTransport(), []
 
@@ -306,7 +289,7 @@ class ManInTheMiddle(httpx.BaseTransport):
 
 
 def _man_in_the_middle(lab, replace: dict, evidence=()) -> Outcome:
-    honest = lab.connected()  # the device already knows the real CA (it connected before)
+    honest = lab.connected()
     proxy = ManInTheMiddle(replace)
     victim = lab.device(transport=proxy)
     victim.store.pin_ca(_pem(honest.ca_cert))
@@ -338,7 +321,7 @@ def fake_chain(lab):
     return _man_in_the_middle(lab, {
         "/api/pki/ca-certificate": lambda body: {**body, "certificate_pem": _pem(ca)},
         "/api/pki/bank-certificate": lambda body: {**body, "certificate_pem": _pem(bank)},
-    }, [("Fake chain", "attacker CA → attacker bank, internally valid")])
+    }, [("Fake chain", "attacker CA -> attacker bank, internally valid")])
 
 
 @attack("keys", "Man in the middle on the key exchange",
@@ -347,7 +330,7 @@ def fake_chain(lab):
 def replace_handshake_key(lab):
     mine = crypto.new_key()
     return _man_in_the_middle(lab, {"/api/session/handshake": lambda body: {
-        **body, "server_public_key": b64e(crypto.public_raw(mine.public_key()))}},
+        **body, "server_public_key": to_b64(crypto.public_raw(mine.public_key()))}},
         [("Replaced", "server_public_key"), ("Not replaceable", "the bank's signature over the original key")])
 
 
@@ -357,7 +340,7 @@ def replace_handshake_key(lab):
 def wrong_signing_key(lab):
     alice, bob = lab.pair()
     payment = alice.build_payment(bob.account_number, 100)
-    signature = b64e(crypto.sign(crypto.new_key(), canonical_json(payment)))
+    signature = to_b64(crypto.sign(crypto.new_key(), json_bytes(payment)))
     return expect(401, lambda: alice.send_payment(payment, signature, fresh=False),
                   [("Signature", short(signature, 48))])
 
@@ -374,7 +357,7 @@ def empty_signature(lab):
         "The bank validates the point before using it")
 def invalid_point(lab):
     response = lab.device().raw("POST", "/api/session/handshake",
-                                {"client_public_key": b64e(b"\x04" + b"\x01" * 64)})
+                                {"client_public_key": to_b64(b"\x04" + b"\x01" * 64)})
     return Outcome(response.status_code == 400, answer(response))
 
 
@@ -395,8 +378,6 @@ def wrong_key_type(lab):
     return Outcome(all(o.blocked for _, o in results), results[0][1].observed,
                    [(label, o.observed) for label, o in results])
 
-
-# ============================================================ replay
 
 @attack("replay", "Replay an encrypted message",
         "Record a valid encrypted request and send exactly the same bytes again.",
@@ -420,7 +401,7 @@ def replay_payment(lab):
     outcome = expect(409, lambda: alice.send_payment(done["payment"], done["payment_signature"], fresh=False),
                      [control(True, "First time")])
     balance = alice.summary()["balance_cents"]
-    outcome.evidence.append(("Balance", f"charged once: {balance} cents (100000 − 500)"))
+    outcome.evidence.append(("Balance", f"charged once: {balance} cents (100000 - 500)"))
     outcome.blocked = outcome.blocked and balance == 99500
     return outcome
 
@@ -437,7 +418,7 @@ def reuse_nonce(lab):
 
 
 @attack("replay", "Use an old payment", "Send a correctly signed payment with a timestamp six minutes ago.",
-        "Timestamps must be within ±5 minutes")
+        "Timestamps must be within +/-5 minutes")
 def old_timestamp(lab):
     alice, bob = lab.pair()
     payment = alice.build_payment(bob.account_number, 100, timestamp=int(time.time()) - 360)
@@ -446,14 +427,12 @@ def old_timestamp(lab):
 
 
 @attack("replay", "Post-date a payment", "Send a correctly signed payment with a timestamp six minutes ahead.",
-        "Timestamps must be within ±5 minutes")
+        "Timestamps must be within +/-5 minutes")
 def future_timestamp(lab):
     alice, bob = lab.pair()
     payment = alice.build_payment(bob.account_number, 100, timestamp=int(time.time()) + 360)
     return expect(400, lambda: alice.send_payment(payment, alice.sign_payment(payment)))
 
-
-# ============================================================ brute force
 
 @attack("bruteforce", "Guess a password",
         "Try five wrong passwords, then the correct one.",
@@ -462,7 +441,7 @@ def guess_password(lab):
     victim = lab.connected()
     username = f"lab_victim_{secrets.token_hex(4)}"
     victim.register(username, lab.PASSWORD, "Lab Victim")
-    victim.login(username, lab.PASSWORD)  # control: the password works before the attack
+    victim.login(username, lab.PASSWORD)
     attacker, evidence = lab.connected(), [control(True, "Correct password before the attack")]
     for attempt in range(1, 6):
         try:
@@ -493,14 +472,12 @@ def find_usernames(lab):
     return Outcome(same, "Both answers are identical" if same else "The answers DIFFER", list(answers.items()))
 
 
-# ============================================================ unauthorised transactions
-
 @attack("access", "Use an invented session", "Call a protected endpoint with a made-up session ID.",
         "Sessions only exist after a handshake")
 def invented_session(lab):
     response = lab.device().raw("POST", "/api/account/summary", {
-        "session_id": secrets.token_urlsafe(24), "nonce": b64e(secrets.token_bytes(12)),
-        "ciphertext": b64e(secrets.token_bytes(40))})
+        "session_id": secrets.token_urlsafe(24), "nonce": to_b64(secrets.token_bytes(12)),
+        "ciphertext": to_b64(secrets.token_bytes(40))})
     return Outcome(response.status_code == 401, answer(response))
 
 
@@ -562,8 +539,6 @@ def foreign_recipient(lab):
     return outcome
 
 
-# ============================================================ malformed input
-
 @attack("input", "Take over a username", "Register a username that already exists, with the attacker's own key.",
         "Usernames are unique; the first certificate stays valid")
 def take_username(lab):
@@ -575,7 +550,7 @@ def take_username(lab):
         "Send an invalid registration and look for the password in the error.",
         "Validation errors never repeat submitted values")
 def echo_password(lab):
-    client, password = lab.connected(), "zq9secret"  # 9 characters: too short to be accepted
+    client, password = lab.connected(), "zq9secret"
     try:
         client.register("x", password, "")
     except BankError as error:
@@ -585,7 +560,7 @@ def echo_password(lab):
     return Outcome(False, "The bank ACCEPTED the registration")
 
 
-@attack("input", "Negative amount", "Sign a payment of −$100.00 to pull money out of the recipient's account.",
+@attack("input", "Negative amount", "Sign a payment of -$100.00 to pull money out of the recipient's account.",
         "Amounts must be positive")
 def negative_amount(lab):
     alice, bob = lab.pair()
@@ -604,7 +579,7 @@ def above_limit(lab):
         "Minimum size for the random value")
 def short_nonce(lab):
     alice, bob = lab.pair()
-    payment = alice.build_payment(bob.account_number, 100, nonce=b64e(secrets.token_bytes(12)))
+    payment = alice.build_payment(bob.account_number, 100, nonce=to_b64(secrets.token_bytes(12)))
     return expect(422, lambda: alice.send_payment(payment, alice.sign_payment(payment)))
 
 
@@ -631,5 +606,4 @@ def run(attack_: Attack, lab: Lab) -> Outcome:
     try:
         return attack_.run(lab)
     except (BankError, TrustError) as error:
-        # The preparation itself failed: report it, never count it as "blocked".
         return Outcome(False, f"The experiment could not be prepared: {error}")

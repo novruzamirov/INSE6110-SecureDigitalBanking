@@ -1,5 +1,3 @@
-"""Shared helpers for reading/writing encrypted account data and producing bank signatures."""
-
 import sqlite3
 
 from .crypto import b64e, canonical_json, sign
@@ -28,5 +26,4 @@ def full_name(row: sqlite3.Row) -> str:
 
 
 def bank_sign(document: dict) -> str:
-    """Bank's ECDSA signature over the canonical JSON of a document (receipts, notifications)."""
     return b64e(sign(keystore().bank_key, canonical_json(document)))

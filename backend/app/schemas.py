@@ -1,5 +1,3 @@
-"""Request models. Secure-endpoint models describe the *decrypted* `data` field of the envelope."""
-
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import config
@@ -11,13 +9,9 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
-# ---------------------------------------------------------------- public
-
 class HandshakeRequest(Strict):
-    client_public_key: str = Field(description="Base64 uncompressed P-256 point (WebCrypto 'raw' export)")
+    client_public_key: str = Field(description="Base64 uncompressed P-256 point (raw export)")
 
-
-# ---------------------------------------------------------------- auth
 
 class RegisterRequest(Strict):
     username: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_]+$")
@@ -31,8 +25,6 @@ class LoginRequest(Strict):
     password: str = Field(max_length=128)
 
 
-# ---------------------------------------------------------------- recipients
-
 class AddRecipientRequest(Strict):
     account_number: str = Field(pattern=ACCOUNT_NUMBER)
     nickname: str = Field(min_length=1, max_length=50)
@@ -42,10 +34,7 @@ class RemoveRecipientRequest(Strict):
     recipient_id: int
 
 
-# ---------------------------------------------------------------- transfers
-
 class PaymentPayload(Strict):
-    """The exact object the customer signs (canonical JSON: sorted keys, no whitespace)."""
     payment_id: str = Field(pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                             description="Random UUIDv4, unique per payment")
     sender_account: str = Field(pattern=ACCOUNT_NUMBER)

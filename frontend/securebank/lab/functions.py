@@ -1,9 +1,3 @@
-"""Runs the backend's own functions, one by one, with visible inputs and outputs.
-
-The backend modules are imported as they are (nothing is copied) and executed in a sandbox:
-a temporary folder with its own CA, bank keys and database. The real bank is never touched.
-"""
-
 import ast
 import contextlib
 import datetime as dt
@@ -27,19 +21,18 @@ class BackendMissing(Exception):
 
 
 def backend(module: str):
-    """Import a module of the backend, e.g. backend("crypto")."""
     folder = str(settings.BACKEND_DIR)
     if not (settings.BACKEND_DIR / "app" / "crypto.py").exists():
         raise BackendMissing(f"The backend folder was not found at {folder}")
     if folder not in sys.path:
         sys.path.append(folder)
-        os.environ.setdefault("BANK_KEY_PASSPHRASE", "sandbox-passphrase")  # this process only, never the real one
+        os.environ.setdefault("BANK_KEY_PASSPHRASE", "sandbox-passphrase")
     return importlib.import_module(f"app.{module}")
 
 
+# temp folder so the real bank data is not touched
 @contextlib.contextmanager
 def sandbox():
-    """Point the backend modules at a throwaway folder while a demonstration runs."""
     with _lock, tempfile.TemporaryDirectory(prefix="sdb-sandbox-") as folder:
         config, pki = backend("config"), backend("pki")
         saved = config.DATA_DIR, config.DB_PATH, config.KEY_DIR, config.KEY_PASSPHRASE, pki._keystore
@@ -81,7 +74,6 @@ def demo(module: str, functions: str, title: str, goal: str):
 
 
 def fails(function, *errors) -> bool:
-    """True if the call is refused with one of the expected errors."""
     try:
         function()
     except errors:
@@ -91,14 +83,12 @@ def fails(function, *errors) -> bool:
 
 def hx(data: bytes, length: int = 48) -> str:
     text = data.hex()
-    return text if len(text) <= length else f"{text[:length]}… ({len(data)} bytes)"
+    return text if len(text) <= length else f"{text[:length]}... ({len(data)} bytes)"
 
 
 def cut(text: str, length: int = 88) -> str:
-    return text if len(text) <= length else f"{text[:length]}…"
+    return text if len(text) <= length else f"{text[:length]}..."
 
-
-# ============================================================ crypto.py
 
 @demo("crypto", "b64e b64d canonical_json", "Encoding", "Same content always gives the same bytes, so signatures are reproducible")
 def encoding(d):
@@ -193,7 +183,7 @@ def signatures(d):
     c = backend("crypto")
     alice, mallory, text = c.generate_ec_key(), c.generate_ec_key(), b'{"amount_cents":10000,"to":"Bob"}'
     sig = c.sign(alice, text)
-    d.rows += [("Message", text.decode()), ("Signature (r‖s, 64 bytes)", hx(sig, 128))]
+    d.rows += [("Message", text.decode()), ("Signature (r||s, 64 bytes)", hx(sig, 128))]
     d.checks += [("Valid signature is accepted", c.verify(alice.public_key(), sig, text)),
                  ("Altered message is refused", not c.verify(alice.public_key(), sig, text.replace(b"10000", b"90000"))),
                  ("Altered signature is refused", not c.verify(alice.public_key(), bytes([sig[0] ^ 1]) + sig[1:], text)),
@@ -216,8 +206,6 @@ def passwords(d):
                  ("The password is not in the stored value", "correct-horse" not in one),
                  ("A corrupted record is refused", not c.verify_password("correct-horse-battery", "garbage"))]
 
-
-# ============================================================ pki.py
 
 @demo("pki", "init_keystore keystore KeyStore", "Key store", "CA and bank keys are created once and stored encrypted")
 def key_store(d):
@@ -305,8 +293,6 @@ def customer_keys(d):
                      pem(rsa.generate_private_key(public_exponent=65537, key_size=2048))), ValueError)),
                  ("Text is refused", fails(lambda: pki.load_customer_public_key("hello"), ValueError))]
 
-
-# ============================================================ database.py and bank.py
 
 def _sandbox_customer(conn, username, account, cents):
     pki, c, bank = backend("pki"), backend("crypto"), backend("bank")
@@ -406,12 +392,9 @@ def bank_signature(d):
                       not c.verify(c.generate_ec_key().public_key(), c.b64d(sig), c.canonical_json(receipt)))]
 
 
-# ============================================================ running and coverage
-
 MODULES = {"crypto": "Cryptographic primitives", "pki": "Certificates and keys",
            "database": "Storage", "bank": "Account data and bank signatures"}
 
-# Backend code that only makes sense inside a running server: shown by the live pages instead.
 LIVE = {
     "routers.public.health": "Start page",
     "routers.public.ca_certificate": "Secure channel",
@@ -456,15 +439,14 @@ def run_all() -> list[Demo]:
             d.source = [(f, inspect.getsource(getattr(backend(module), f))) for f in functions]
         except BackendMissing:
             raise
-        except Exception as error:  # show the failure instead of hiding it
+        except Exception as error:
             d.error = f"{type(error).__name__}: {error}"
         results.append(d)
     return results
 
 
 def coverage() -> list[dict]:
-    """Every public function and class in the backend, and where this interface uses it."""
-    shown = {f"{module}.{f}": f"Backend functions · {title}"
+    shown = {f"{module}.{f}": f"Backend functions: {title}"
              for _, module, functions, title, _, _ in _DEMOS for f in functions}
     shown.update(LIVE)
     rows = []

@@ -1,5 +1,3 @@
-"""Application settings, read from environment variables."""
-
 import logging
 import os
 from pathlib import Path
@@ -22,17 +20,13 @@ CORS_ORIGINS = [
     if o.strip()
 ]
 
-# Secure channel
 SESSION_TTL_SECONDS = 30 * 60
 
-# Payment requests: maximum allowed difference between client timestamp and server clock
 PAYMENT_MAX_AGE_SECONDS = 5 * 60
-MAX_TRANSFER_CENTS = 10_000_00  # $10,000 per transfer
+MAX_TRANSFER_CENTS = 10_000_00
 CURRENCY = "CAD"
 
-# Simulated opening balance for new accounts ($1,000.00)
 INITIAL_BALANCE_CENTS = 1_000_00
 
-# Brute-force protection
 MAX_FAILED_LOGINS = 5
 LOCKOUT_SECONDS = 15 * 60

@@ -1,8 +1,3 @@
-"""Reference client implementing the customer side of the protocol.
-
-Used by the tests, and a reference for the frontend (each step maps to a WebCrypto call).
-"""
-
 import base64
 import json
 import os
@@ -19,18 +14,17 @@ from app.routers.public import HANDSHAKE_LABEL
 
 class SecureClient:
     def __init__(self, http):
-        self.http = http  # anything with .get/.post (httpx.Client or FastAPI TestClient)
-        self.signing_key = generate_ec_key()  # customer's private key, never sent to the server
+        self.http = http
+        self.signing_key = generate_ec_key()
         self.seq = 0
         self.session_id = None
         self.key = None
         self.bank_public_key = None
 
-    # ---- step 2: secure channel
     def connect(self):
         ca = x509.load_pem_x509_certificate(self.http.get("/api/pki/ca-certificate").json()["certificate_pem"].encode())
         bank = x509.load_pem_x509_certificate(self.http.get("/api/pki/bank-certificate").json()["certificate_pem"].encode())
-        bank.verify_directly_issued_by(ca)  # raises if the bank certificate was not signed by the CA
+        bank.verify_directly_issued_by(ca)
         self.bank_public_key = bank.public_key()
 
         eph = generate_ec_key()
@@ -56,12 +50,10 @@ class SecureClient:
         return message["data"]
 
     def call(self, path, data=None):
-        """Returns (status_code, decrypted data or plaintext error body)."""
         env = self.envelope(path, data or {})
         r = self.http.post(path, json=env)
         return r.status_code, (self.decrypt(path, r.json()) if r.status_code == 200 else r.json())
 
-    # ---- customer operations
     def public_key_pem(self):
         return self.signing_key.public_key().public_bytes(
             serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()

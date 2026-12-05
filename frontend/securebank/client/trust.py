@@ -1,5 +1,3 @@
-"""Certificate checks made by the customer's device before it trusts the bank."""
-
 import datetime as dt
 
 from cryptography import x509
@@ -11,7 +9,7 @@ BANK_NAME = "Secure Digital Bank"
 
 
 class TrustError(Exception):
-    """The other side could not prove who it is, or a message was altered. Never continue after this."""
+    pass
 
 
 def load(pem: str) -> x509.Certificate:
@@ -44,7 +42,6 @@ def _is_ca(cert: x509.Certificate) -> bool:
 
 
 def check_ca(ca: x509.Certificate, pinned: x509.Certificate | None) -> None:
-    """The CA must be the one this device already trusts, and a valid self-signed CA certificate."""
     if pinned is not None and fingerprint(ca) != fingerprint(pinned):
         raise TrustError("The CA certificate is not the one this device trusts (pinned fingerprint differs)")
     try:
@@ -57,7 +54,6 @@ def check_ca(ca: x509.Certificate, pinned: x509.Certificate | None) -> None:
 
 
 def check_issued(cert: x509.Certificate, ca: x509.Certificate, expected_name: str, who: str) -> None:
-    """`cert` must be signed by `ca`, in its validity period, for the expected name, with an EC P-256 key."""
     try:
         cert.verify_directly_issued_by(ca)
     except Exception as error:
@@ -73,7 +69,6 @@ def check_issued(cert: x509.Certificate, ca: x509.Certificate, expected_name: st
 
 
 def describe(cert: x509.Certificate) -> dict:
-    """Readable certificate fields for the interface."""
     usage = []
     try:
         ku = cert.extensions.get_extension_for_class(x509.KeyUsage).value

@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m %}
-{% block title %}Attack lab · SecureBank{% endblock %}
+{% block title %}Attack lab - SecureBank{% endblock %}
 {% block content %}
 <section class="intro" id="top">
   <div>
     <h1>Attack lab</h1>
-    <p class="lead">Each attack is really sent to the running bank, using throwaway customers. The verdict comes from the real answer, and where possible the same request is first sent unmodified as a control.</p>
+    <p class="lead">Every attack is sent to the running bank using test customers (lab_...). The result is the bank's actual answer. Most tests first send the normal request too, to check that it works.</p>
   </div>
   <div class="score">
-    {% if results %}<strong>{{ blocked }} of {{ results | length }}</strong><span>blocked{% if results | length < total %} · {{ total - results | length }} not run yet{% endif %}</span>
+    {% if results %}<strong>{{ blocked }} of {{ results | length }}</strong><span>blocked{% if results | length < total %}, {{ total - results | length }} not run yet{% endif %}</span>
     {% else %}<strong>{{ total }}</strong><span>attacks</span>{% endif %}
     <form method="post" action="{{ url_for('lab.run_attack') }}">{{ m.csrf_field() }}<button class="button danger" name="attack" value="all">Run all attacks</button></form>
   </div>

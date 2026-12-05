@@ -3,7 +3,6 @@ import tempfile
 
 import pytest
 
-# Use a throwaway data directory (keys + database) for the whole test run.
 os.environ["BANK_DATA_DIR"] = tempfile.mkdtemp(prefix="sdb-test-")
 os.environ["BANK_KEY_PASSPHRASE"] = "test-passphrase"
 
@@ -26,7 +25,6 @@ def new_client(http):
 
 @pytest.fixture
 def alice_bob(new_client):
-    """Two registered, logged-in customers; Bob is saved as Alice's recipient."""
     import uuid
     alice, bob = new_client(), new_client()
     a_name, b_name = f"alice_{uuid.uuid4().hex[:8]}", f"bob_{uuid.uuid4().hex[:8]}"

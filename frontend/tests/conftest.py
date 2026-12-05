@@ -1,5 +1,3 @@
-"""Starts the real backend with a throwaway database, and a fresh frontend."""
-
 import os
 import re
 import socket
@@ -42,8 +40,6 @@ def bank(tmp_path_factory):
 
 
 class Browser:
-    """A browser window: follows redirects and fills in the form token like a person would."""
-
     def __init__(self, app):
         self.client = app.test_client()
         self.token = None

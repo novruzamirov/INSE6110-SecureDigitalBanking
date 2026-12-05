@@ -4,8 +4,6 @@ from app import config
 from app.crypto import b64d, b64e, canonical_json, sign
 
 
-# ------------------------------------------------------------ main scenario
-
 def test_alice_sends_100_to_bob(alice_bob):
     alice, a_acc, bob, b_acc = alice_bob
 
@@ -27,8 +25,6 @@ def test_alice_sends_100_to_bob(alice_bob):
     _, history = bob.call("/api/account/transactions")
     assert history["transactions"][0]["direction"] == "received"
 
-
-# ------------------------------------------------------------ secure channel
 
 def test_protected_endpoints_require_secure_session(http):
     r = http.post("/api/account/summary", json={"session_id": "fake", "nonce": "AA==", "ciphertext": "AA=="})
@@ -61,7 +57,7 @@ def test_eavesdropper_cannot_read_response(alice_bob, new_client):
     alice, *_ = alice_bob
     r = alice.http.post("/api/account/summary", json=alice.envelope("/api/account/summary", {}))
     assert b"balance" not in r.content and b"Alice" not in r.content
-    eve = new_client()  # different session key
+    eve = new_client()
     eve.session_id, eve.seq = alice.session_id, alice.seq
     try:
         eve.decrypt("/api/account/summary", r.json())
@@ -76,13 +72,11 @@ def test_logout_destroys_session(alice_bob):
     assert alice.call("/api/account/summary")[0] == 401
 
 
-# ------------------------------------------------------------ transfers
-
 def test_transfer_replay_rejected(alice_bob):
     alice, a_acc, _, b_acc = alice_bob
     request = alice.build_payment(a_acc, b_acc, 500)
     assert alice.call("/api/transfers", request)[0] == 200
-    assert alice.call("/api/transfers", request)[0] == 409  # same signed payment in a fresh envelope
+    assert alice.call("/api/transfers", request)[0] == 409
 
 
 def test_altered_amount_rejected(alice_bob):
@@ -110,7 +104,6 @@ def test_stale_timestamp_rejected(alice_bob):
 def test_cannot_send_from_someone_elses_account(alice_bob):
     alice, a_acc, bob, b_acc = alice_bob
     bob.call("/api/recipients/add", {"account_number": a_acc, "nickname": "Alice"})
-    # Alice signs a payment that takes money out of Bob's account
     assert alice.call("/api/transfers", alice.build_payment(b_acc, a_acc, 100))[0] == 403
 
 
@@ -132,14 +125,12 @@ def test_requires_login(new_client):
     assert c.call("/api/account/summary")[0] == 401
 
 
-# ------------------------------------------------------------ auth / storage
-
 def test_bruteforce_lockout(new_client):
     c = new_client()
     c.register("victim_user")
     for _ in range(config.MAX_FAILED_LOGINS):
         assert c.login("victim_user", "wrong-password!")[0] == 401
-    assert c.login("victim_user")[0] == 429  # locked even with the right password
+    assert c.login("victim_user")[0] == 429
 
 
 def test_data_encrypted_at_rest(alice_bob):
@@ -154,7 +145,6 @@ def test_data_encrypted_at_rest(alice_bob):
 
 
 def test_swapped_ciphertext_detected(alice_bob):
-    """Copying another account's encrypted balance into your row must not work (AAD binding)."""
     alice, a_acc, bob, b_acc = alice_bob
     conn = sqlite3.connect(config.DB_PATH)
     b_enc = conn.execute("SELECT balance_enc FROM accounts WHERE account_number = ?", (b_acc,)).fetchone()[0]

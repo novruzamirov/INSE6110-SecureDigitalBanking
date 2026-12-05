@@ -1,9 +1,3 @@
-"""Customer-side cryptography. Everything comes from the `cryptography` library.
-
-Written separately from the bank's code on purpose: both sides only share the protocol
-described in backend/README.md, exactly like a real bank and a real banking app.
-"""
-
 import base64
 import hashlib
 import json
@@ -21,22 +15,19 @@ HANDSHAKE_LABEL = b"SDB-HANDSHAKE-V1"
 SESSION_INFO = b"SDB session key v1"
 
 
-# ---------------------------------------------------------------- encoding
-
-def b64e(data: bytes) -> str:
+def to_b64(data: bytes) -> str:
     return base64.b64encode(data).decode("ascii")
 
 
-def b64d(text: str) -> bytes:
+def from_b64(text: str) -> bytes:
     return base64.b64decode(text, validate=True)
 
 
-def canonical_json(obj) -> bytes:
-    """Same bytes for the same content: sorted keys, no whitespace. This is what gets signed."""
+def json_bytes(obj) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
 
 
-def sha256_hex(data: bytes) -> str:
+def hex_sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
@@ -44,19 +35,14 @@ def random_bytes(count: int) -> bytes:
     return os.urandom(count)
 
 
-# ---------------------------------------------------------------- AES-256-GCM
-
 def encrypt(key: bytes, plaintext: bytes, aad: bytes) -> tuple[bytes, bytes]:
     nonce = os.urandom(12)
     return nonce, AESGCM(key).encrypt(nonce, plaintext, aad)
 
 
 def decrypt(key: bytes, nonce: bytes, ciphertext: bytes, aad: bytes) -> bytes:
-    """Raises InvalidTag if the key, the ciphertext or the associated data is wrong."""
     return AESGCM(key).decrypt(nonce, ciphertext, aad)
 
-
-# ---------------------------------------------------------------- ECDH + HKDF
 
 def new_key() -> ec.EllipticCurvePrivateKey:
     return ec.generate_private_key(CURVE)
@@ -70,13 +56,11 @@ def public_from_raw(raw: bytes) -> ec.EllipticCurvePublicKey:
     return ec.EllipticCurvePublicKey.from_encoded_point(CURVE, raw)
 
 
-def derive_session_key(private_key: ec.EllipticCurvePrivateKey, peer: ec.EllipticCurvePublicKey,
+def make_session_key(private_key: ec.EllipticCurvePrivateKey, peer: ec.EllipticCurvePublicKey,
                        session_id: str) -> bytes:
     shared = private_key.exchange(ec.ECDH(), peer)
     return HKDF(algorithm=hashes.SHA256(), length=32, salt=session_id.encode(), info=SESSION_INFO).derive(shared)
 
-
-# ---------------------------------------------------------------- ECDSA P-256 / SHA-256 (raw r||s)
 
 def sign(private_key: ec.EllipticCurvePrivateKey, data: bytes) -> bytes:
     r, s = decode_dss_signature(private_key.sign(data, ec.ECDSA(hashes.SHA256())))
@@ -93,8 +77,6 @@ def verify(public_key: ec.EllipticCurvePublicKey, signature: bytes, data: bytes)
     except InvalidSignature:
         return False
 
-
-# ---------------------------------------------------------------- key files
 
 def public_pem(public_key) -> str:
     return public_key.public_bytes(serialization.Encoding.PEM,

@@ -1,5 +1,3 @@
-"""Registration, login and logout (all inside the encrypted channel)."""
-
 import secrets
 import sqlite3
 import time
@@ -16,7 +14,6 @@ from ..secure_channel import EncryptedResponse, SecureContext, authenticated, se
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
-# Used when the username does not exist, so the response time does not reveal valid usernames.
 _DUMMY_HASH = hash_password(secrets.token_hex(16))
 
 
@@ -29,8 +26,6 @@ def _new_account_number(conn: sqlite3.Connection) -> str:
 
 @router.post("/register", response_model=EncryptedResponse)
 def register(ctx: SecureContext = Depends(secure_channel), conn: sqlite3.Connection = Depends(get_db)):
-    """Create a customer. The customer generates their signing key pair locally and sends only the public
-    key; the CA certifies it and the certificate is returned. The private key never leaves the client."""
     body: RegisterRequest = ctx.parse(RegisterRequest)
     try:
         public_key = load_customer_public_key(body.public_key_pem)
@@ -64,7 +59,6 @@ def register(ctx: SecureContext = Depends(secure_channel), conn: sqlite3.Connect
 
 @router.post("/login", response_model=EncryptedResponse)
 def login(ctx: SecureContext = Depends(secure_channel), conn: sqlite3.Connection = Depends(get_db)):
-    """Password login bound to the current secure session. Accounts lock after repeated failures."""
     body: LoginRequest = ctx.parse(LoginRequest)
     now = int(time.time())
     user = conn.execute("SELECT * FROM users WHERE username = ?", (body.username,)).fetchone()
@@ -92,7 +86,6 @@ def login(ctx: SecureContext = Depends(secure_channel), conn: sqlite3.Connection
 
 @router.post("/logout", response_model=EncryptedResponse)
 def logout(ctx: SecureContext = Depends(authenticated)):
-    """End the session and destroy its key."""
     response = ctx.reply({"message": "Logged out"})
     sessions.delete(ctx.session.id)
     return response

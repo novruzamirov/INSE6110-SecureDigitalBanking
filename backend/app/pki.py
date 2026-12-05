@@ -1,13 +1,3 @@
-"""Simulated public-key infrastructure.
-
-- A Certificate Authority (CA) with a self-signed root certificate.
-- The bank's signing key, certified by the CA (clients verify it before opening a secure channel).
-- Customer certificates issued by the CA at registration (customers keep their private keys).
-- The symmetric storage key used for encryption at rest.
-
-Private keys are stored on disk encrypted with BANK_KEY_PASSPHRASE.
-"""
-
 import datetime as dt
 import hashlib
 import os
@@ -49,8 +39,6 @@ def cert_fingerprint(cert: x509.Certificate) -> str:
     return cert.fingerprint(hashes.SHA256()).hex()
 
 
-# ---------------------------------------------------------------- certificate issuing
-
 def _name(common_name: str, org: str) -> x509.Name:
     return x509.Name([
         x509.NameAttribute(NameOID.COMMON_NAME, common_name),
@@ -90,25 +78,21 @@ def issue_customer_certificate(public_key: ec.EllipticCurvePublicKey, username: 
 
 
 def verify_certificate(cert: x509.Certificate) -> bool:
-    """Check the certificate was signed by our CA and is within its validity period."""
     ks = keystore()
     try:
         cert.verify_directly_issued_by(ks.ca_cert)
-    except Exception:  # invalid signature, wrong issuer, unsupported algorithm
+    except Exception:
         return False
     now = dt.datetime.now(dt.timezone.utc)
     return cert.not_valid_before_utc <= now <= cert.not_valid_after_utc
 
 
 def load_customer_public_key(pem: str) -> ec.EllipticCurvePublicKey:
-    """Parse a customer-supplied PEM public key. Only ECDSA P-256 keys are accepted."""
     key = serialization.load_pem_public_key(pem.encode("ascii"))
     if not isinstance(key, ec.EllipticCurvePublicKey) or key.curve.name != CURVE.name:
         raise ValueError("Public key must be an EC P-256 key")
     return key
 
-
-# ---------------------------------------------------------------- persistence
 
 def _save_key(path: Path, key, passphrase: bytes) -> None:
     path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
@@ -120,7 +104,6 @@ def _load_key(path: Path, passphrase: bytes):
 
 
 def init_keystore() -> KeyStore:
-    """Load the CA/bank keys from disk, creating them on first start."""
     global _keystore
     config.KEY_DIR.mkdir(parents=True, exist_ok=True)
     passphrase = config.KEY_PASSPHRASE.encode("utf-8")
@@ -146,8 +129,6 @@ def init_keystore() -> KeyStore:
     bank_key = _load_key(paths["bank_key.pem"], passphrase)
     bank_cert = x509.load_pem_x509_certificate(paths["bank_cert.pem"].read_bytes())
 
-    # The storage (at-rest) key is derived from the passphrase with scrypt and a random salt,
-    # so it never needs to be written to disk.
     if not paths["storage.salt"].exists():
         paths["storage.salt"].write_bytes(os.urandom(16))
     storage_key = hashlib.scrypt(passphrase, salt=paths["storage.salt"].read_bytes(), n=2**14, r=8, p=1, dklen=32)

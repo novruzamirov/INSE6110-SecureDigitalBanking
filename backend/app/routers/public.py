@@ -1,5 +1,3 @@
-"""Unencrypted endpoints: health, certificates and the secure-channel handshake."""
-
 import binascii
 import secrets
 
@@ -22,29 +20,18 @@ def health():
 
 @router.get("/pki/ca-certificate")
 def ca_certificate():
-    """Root CA certificate. Clients should pin this (or its fingerprint) as their trust anchor."""
     cert = keystore().ca_cert
     return {"certificate_pem": cert_to_pem(cert), "fingerprint_sha256": cert_fingerprint(cert)}
 
 
 @router.get("/pki/bank-certificate")
 def bank_certificate():
-    """Bank certificate, signed by the CA. Contains the public key used to verify all bank signatures."""
     cert = keystore().bank_cert
     return {"certificate_pem": cert_to_pem(cert), "fingerprint_sha256": cert_fingerprint(cert)}
 
 
 @router.post("/session/handshake")
 def handshake(body: HandshakeRequest):
-    """Authenticated ephemeral ECDH (P-256).
-
-    1. Client sends an ephemeral public key.
-    2. Bank generates its own ephemeral key and signs
-       transcript = "SDB-HANDSHAKE-V1" || client_pub(65 B) || server_pub(65 B) || session_id (ASCII)
-       with its certified long-term key, proving the client is talking to the real bank.
-    3. Both sides compute session_key = HKDF-SHA256(ECDH secret, salt=session_id, info="SDB session key v1").
-    Ephemeral keys give forward secrecy: the bank's long-term key cannot decrypt past sessions.
-    """
     try:
         client_raw = b64d(body.client_public_key)
         if len(client_raw) != 65:

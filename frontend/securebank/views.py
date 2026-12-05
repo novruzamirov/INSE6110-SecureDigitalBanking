@@ -1,5 +1,3 @@
-"""Banking pages. URLs start with the device: /a/... is Customer A, /b/... is Customer B."""
-
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
@@ -11,10 +9,9 @@ from .client import BankClient, BankError, BankUnreachable, TrustError, trust
 from .client.device import DeviceStore
 
 home = Blueprint("home", __name__)
+# /a/... = customer A, /b/... = customer B
 device = Blueprint("device", __name__, url_prefix="/<device_id>")
 
-
-# ------------------------------------------------------------ helpers
 
 @home.get("/")
 def index():
@@ -48,7 +45,6 @@ def load_client():
 
 
 def page(template: str, **context):
-    """Render a page with the calls made since the previous page ("Behind the scenes")."""
     with g.bank.lock:
         recent = [c for c in g.bank.log if c.id > g.bank.last_shown]
         if g.bank.log:
@@ -94,7 +90,6 @@ def needs_login(view):
 
 
 def parse_amount(text: str) -> int:
-    """'100', '100.5' or '1,000.00' -> cents. Decimal arithmetic, never floats."""
     try:
         amount = Decimal(text.strip().replace(",", "").lstrip("$"))
     except InvalidOperation:
@@ -106,8 +101,6 @@ def parse_amount(text: str) -> int:
         raise ValueError("Use at most two decimals")
     return int(cents)
 
-
-# ------------------------------------------------------------ 1. secure channel
 
 @device.get("/")
 def start():
@@ -134,15 +127,12 @@ def connect():
 
 @device.post("/trust/reset")
 def reset_trust():
-    """Only needed when the simulated bank is reinstalled with a new CA."""
     g.bank.reset()
     g.bank.store.forget_ca()
     g.bank.ca_cert = g.bank.bank_cert = None
     flash("Trust anchor removed. The next connection pins the CA again: compare its fingerprint.", "info")
     return go("connect")
 
-
-# ------------------------------------------------------------ 2. registration and login
 
 @device.route("/register", methods=["GET", "POST"])
 @needs_channel
@@ -196,8 +186,6 @@ def logout():
     flash("Logged out. The session key was destroyed on both sides.", "ok")
     return go("connect")
 
-
-# ------------------------------------------------------------ 3. account
 
 @device.get("/dashboard")
 @needs_login
@@ -255,8 +243,6 @@ def remove_recipient():
     return go("recipients")
 
 
-# ------------------------------------------------------------ 4. payments
-
 @device.route("/transfer", methods=["GET", "POST"])
 @needs_login
 def transfer():
@@ -286,7 +272,6 @@ def receipt():
 @device.post("/receipt/attack")
 @needs_login
 def attack_receipt():
-    """Try to abuse the payment that was just made."""
     done = g.bank.last_transfer
     if not done:
         return go("transfer")
@@ -317,8 +302,6 @@ def attack_receipt():
         flash(f"Attack blocked by this device: {error}", "ok")
     return go("receipt")
 
-
-# ------------------------------------------------------------ keys and protocol
 
 @device.get("/identity")
 @needs_login

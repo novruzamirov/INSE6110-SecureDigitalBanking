@@ -1,8 +1,3 @@
-"""Account summary, transaction history, saved recipients and notifications.
-
-These endpoints use POST because every request carries an encrypted envelope in its body.
-"""
-
 import json
 import sqlite3
 
@@ -34,7 +29,6 @@ def account_summary(ctx: SecureContext = Depends(authenticated), conn: sqlite3.C
 
 @router.post("/account/transactions", response_model=EncryptedResponse)
 def transaction_history(ctx: SecureContext = Depends(authenticated), conn: sqlite3.Connection = Depends(get_db)):
-    """Sent and received transfers, each as the bank-signed receipt (verifiable with the bank certificate)."""
     account = get_user_account(conn, ctx.session.user_id)["account_number"]
     rows = conn.execute(
         "SELECT * FROM transactions WHERE sender_account = ? OR recipient_account = ? ORDER BY id DESC",
@@ -94,7 +88,6 @@ def remove_recipient(ctx: SecureContext = Depends(authenticated), conn: sqlite3.
 
 @router.post("/notifications", response_model=EncryptedResponse)
 def notifications(ctx: SecureContext = Depends(authenticated), conn: sqlite3.Connection = Depends(get_db)):
-    """Bank-signed balance notifications (e.g. incoming credits)."""
     account = get_user_account(conn, ctx.session.user_id)["account_number"]
     rows = conn.execute("SELECT * FROM notifications WHERE account_number = ? ORDER BY id DESC",
                         (account,)).fetchall()

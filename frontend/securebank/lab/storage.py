@@ -1,5 +1,3 @@
-"""Looks at the bank's files the way a thief who copied the disk would. Read-only."""
-
 import contextlib
 import sqlite3
 from pathlib import Path
@@ -22,7 +20,6 @@ def protection(column: str) -> str:
 
 
 def read_tables(data_dir: Path, limit: int = 4, hide_lab: bool = True) -> dict:
-    """The newest rows of each table, exactly as stored."""
     path = data_dir / "bank.db"
     if not path.exists():
         return {}
@@ -52,10 +49,6 @@ def read_tables(data_dir: Path, limit: int = 4, hide_lab: bool = True) -> dict:
 
 
 def search(data_dir: Path, values: list[tuple[str, str]]) -> list[dict]:
-    """How often does each known value appear in the raw bytes of the database file?
-
-    Values shorter than 5 characters are skipped: they would appear by chance in random-looking data.
-    """
     path = data_dir / "bank.db"
     content = path.read_bytes() if path.exists() else b""
     return [{"label": label, "value": value, "count": content.count(value.encode("utf-8"))}
@@ -63,7 +56,6 @@ def search(data_dir: Path, values: list[tuple[str, str]]) -> list[dict]:
 
 
 def key_files(folder: Path) -> list[tuple[str, str]]:
-    """Only the first line of each file: enough to show that private keys are encrypted."""
     result = []
     for path in sorted(folder.glob("*")) if folder.exists() else []:
         if path.suffix == ".pem":

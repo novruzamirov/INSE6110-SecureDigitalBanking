@@ -14,15 +14,12 @@ def name(prefix):
 
 @pytest.fixture
 def two_customers(browser):
-    """Alice on device A, Bob on device B; Bob is saved as Alice's recipient."""
     browser.sign_up("a", name("alice"), "Alice Tremblay")
     browser.sign_up("b", name("bob"), "Bob Gagnon")
     bob = browser.account("b")
     browser.post("/a/recipients", account_number=bob, nickname="My friend Bob")
     return browser, browser.account("a"), bob
 
-
-# ------------------------------------------------------------ the scenario of the proposal
 
 def test_customer_a_sends_100_to_customer_b(two_customers):
     browser, _, bob = two_customers
@@ -32,7 +29,7 @@ def test_customer_a_sends_100_to_customer_b(two_customers):
     assert "$900.00" in browser.get("/a/dashboard").text
     page = browser.get("/b/notifications").text
     assert "$100.00 received" in page and "Signed by the bank" in page and "$1,100.00" in page
-    assert "−$100.00" in browser.get("/a/transactions").text and "+$100.00" in browser.get("/b/transactions").text
+    assert "-$100.00" in browser.get("/a/transactions").text and "+$100.00" in browser.get("/b/transactions").text
 
 
 def test_recipients_can_be_added_and_removed(two_customers):
@@ -55,7 +52,7 @@ def test_logout_and_login_again(two_customers, app):
     browser.post("/a/connect")
     assert "Login refused" in browser.post("/a/login", username=username, password="wrong-password").text
     assert "Available balance" in browser.post("/a/login", username=username, password="correct-horse-battery").text
-    assert "Transfer completed" in browser.post("/a/transfer", recipient=bob, amount="1").text  # key was unlocked again
+    assert "Transfer completed" in browser.post("/a/transfer", recipient=bob, amount="1").text
 
 
 def test_every_page_opens(two_customers):
@@ -67,8 +64,6 @@ def test_every_page_opens(two_customers):
         assert browser.get(path).status_code == 200, path
     assert browser.get("/c/dashboard").status_code == 404
 
-
-# ------------------------------------------------------------ protections of the interface itself
 
 def test_forms_without_token_are_refused(two_customers):
     browser, _, bob = two_customers
@@ -89,7 +84,7 @@ def test_private_key_is_encrypted_and_password_never_logged(two_customers, app):
     files = list((app.config["DATA_DIR"] / "device-a" / "keys").glob("*.pem"))
     assert len(files) == 1 and files[0].read_text().startswith("-----BEGIN ENCRYPTED PRIVATE KEY-----")
     if os.name != "nt":
-        assert files[0].stat().st_mode & 0o077 == 0  # only the owner can read it
+        assert files[0].stat().st_mode & 0o077 == 0
     for client in app.extensions["clients"]._clients.values():
         for call in client.log:
             assert "correct-horse-battery" not in json.dumps([call.sent_plain, call.sent_wire, call.got_plain])
@@ -140,8 +135,6 @@ def test_invalid_amounts(text):
         parse_amount(text)
 
 
-# ------------------------------------------------------------ demonstrations
-
 @pytest.mark.parametrize("attack", attacks.ATTACKS, ids=lambda a: a.id)
 def test_attack_is_blocked(attack, bank):
     outcome = attacks.run(attack, attacks.Lab(bank[0]))
@@ -172,5 +165,5 @@ def test_everything_in_the_backend_is_used(browser):
 def test_stored_data_is_unreadable(two_customers):
     browser, _, _ = two_customers
     page = browser.get("/lab/storage").text
-    assert page.count("not found, encrypted") >= 3  # two names and a nickname
+    assert page.count("not found, encrypted") >= 3
     assert "BEGIN ENCRYPTED PRIVATE KEY" in page

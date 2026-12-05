@@ -1,5 +1,3 @@
-"""Demonstration pages: attacks on the running bank, backend functions, data at rest, coverage."""
-
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request, session, url_for
@@ -11,7 +9,6 @@ from .lab import attacks, functions, storage
 
 lab = Blueprint("lab", __name__, url_prefix="/lab")
 
-# Results of the last run, per browser.
 _results: dict[str, dict[str, attacks.Outcome]] = {}
 
 
@@ -76,7 +73,6 @@ def data_at_rest():
 
 @lab.get("/coverage")
 def coverage():
-    """Compares the endpoints the running backend publishes with the ones this interface uses."""
     used = {
         "GET /api/health": "Start page", "GET /api/pki/ca-certificate": "Secure channel",
         "GET /api/pki/bank-certificate": "Secure channel", "POST /api/session/handshake": "Secure channel",
